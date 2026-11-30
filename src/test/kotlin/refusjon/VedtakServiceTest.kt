@@ -262,6 +262,7 @@ class VedtakServiceTest :
                 mockk<RefusjonUtfallRepository> {
                     every { hent(any()) } returnsMany listOf(null, eksisterende)
                     every { finnesForAnnenBehandling(any(), any()) } returns false
+                    every { hentSisteJournalfoerte(any(), any()) } returns null
                     every { lagre(any(), any()) } returns false
                     every { hentJournalpostId(any()) } returns null
                     every { lagreJournalpostId(any(), any()) } returns Unit
@@ -285,7 +286,7 @@ class VedtakServiceTest :
         test("markerer utfallet som revurdering når det finnes et utfall for samme vedtaksperiode fra en annen behandling") {
             val repository = utfallRepositoryMock()
             val arkivService = arkivServiceMock()
-            val revurdering = melding.copy(behandlingId = Uuid.random())
+            val revurdering = melding.copy(behandlingId = Uuid.random()).medEndretUtbetaling()
             mockPdfgen(HttpStatusCode.OK, pdfBytes)
 
             vedtakService(arkivService = arkivService, repository = repository).behandle(melding)
@@ -309,12 +310,78 @@ class VedtakServiceTest :
             coVerify(exactly = 0) { arkivService.arkiver(match { it.erRevurdering }, any()) }
         }
 
+        test("lagrer, arkiverer og publiserer ikke utfall som er likt forrige journalførte utfall for vedtaksperioden") {
+            val bucketStorage = FakeBucketStorage()
+            val mockProducer = mockProducer()
+            val arkivService = arkivServiceMock()
+            val repository = utfallRepositoryMock()
+            val revurdering = melding.copy(behandlingId = Uuid.random())
+            mockPdfgen(HttpStatusCode.OK, pdfBytes)
+            val service =
+                vedtakService(
+                    bucketStorage,
+                    RefusjonProducer(mockProducer, TEST_TOPIC),
+                    arkivService = arkivService,
+                    repository = repository,
+                )
+
+            service.behandle(melding)
+            service.behandle(revurdering)
+
+            repository.hent(revurdering.behandlingId).shouldBeNull()
+            verify(exactly = 1) { repository.lagre(any(), any()) }
+            bucketStorage.pdfer.size shouldBe 1
+            coVerify(exactly = 1) { arkivService.arkiver(any(), any()) }
+            mockProducer.history() shouldHaveSize 1
+        }
+
+        test("lagrer og sender utfall som er likt forrige utfall når forrige ikke er journalført") {
+            val arkivService = arkivServiceMock()
+            val repository = utfallRepositoryMock()
+            val revurdering = melding.copy(behandlingId = Uuid.random())
+            mockPdfgen(HttpStatusCode.OK, pdfBytes)
+
+            vedtakService(
+                arkivService = arkivService,
+                repository = repository,
+                unleashFeatureToggles = unleashFeatureTogglesMock(erJournalfoeringOgDistribusjonSkruddPaa = false),
+            ).behandle(melding)
+            vedtakService(arkivService = arkivService, repository = repository).behandle(revurdering)
+
+            repository.hent(revurdering.behandlingId).shouldNotBeNull()
+            coVerify(
+                exactly = 1,
+            ) { arkivService.arkiver(match { it.arbeidstakerVedtakMelding.behandlingId == revurdering.behandlingId }, any()) }
+        }
+
+        test("lagrer og sender utfall som er ulikt forrige journalførte utfall for vedtaksperioden") {
+            val mockProducer = mockProducer()
+            val arkivService = arkivServiceMock()
+            val repository = utfallRepositoryMock()
+            val revurdering = melding.copy(behandlingId = Uuid.random()).medEndretUtbetaling()
+            mockPdfgen(HttpStatusCode.OK, pdfBytes)
+            val service =
+                vedtakService(
+                    refusjonProducer = RefusjonProducer(mockProducer, TEST_TOPIC),
+                    arkivService = arkivService,
+                    repository = repository,
+                )
+
+            service.behandle(melding)
+            service.behandle(revurdering)
+
+            repository.hent(revurdering.behandlingId).shouldNotBeNull()
+            coVerify(exactly = 2) { arkivService.arkiver(any(), any()) }
+            mockProducer.history() shouldHaveSize 2
+        }
+
         test("feiler når lagring av utfall feiler") {
             val bucketStorage = FakeBucketStorage()
             val repository =
                 mockk<RefusjonUtfallRepository> {
                     every { hent(any()) } returns null
                     every { finnesForAnnenBehandling(any(), any()) } returns false
+                    every { hentSisteJournalfoerte(any(), any()) } returns null
                     every { lagre(any(), any()) } throws RuntimeException("db nede")
                 }
             mockPdfgen(HttpStatusCode.OK, pdfBytes)

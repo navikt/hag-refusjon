@@ -111,4 +111,41 @@ class RefusjonUtfallRepositoryTest :
 
             repository.hent(melding.behandlingId)?.erRevurdering shouldBe true
         }
+
+        test("hentSisteJournalfoerte returnerer null når ingen utfall finnes for vedtaksperioden") {
+            repository.hentSisteJournalfoerte(melding.vedtaksperiodeId, melding.behandlingId) shouldBe null
+        }
+
+        test("hentSisteJournalfoerte ser bort fra utfall uten journalpost") {
+            repository.lagre(UUID.randomUUID().toKotlinUuid(), utfall)
+
+            repository.hentSisteJournalfoerte(melding.vedtaksperiodeId, melding.behandlingId) shouldBe null
+        }
+
+        test("hentSisteJournalfoerte ser bort fra utfall for samme behandling") {
+            repository.lagre(melding.behandlingId, utfall)
+            repository.lagreJournalpostId(utfall.refusjonUtfallId, JOURNALPOST_ID)
+
+            repository.hentSisteJournalfoerte(melding.vedtaksperiodeId, melding.behandlingId) shouldBe null
+        }
+
+        test("hentSisteJournalfoerte ser bort fra utfall for andre vedtaksperioder") {
+            repository.lagre(UUID.randomUUID().toKotlinUuid(), utfall)
+            repository.lagreJournalpostId(utfall.refusjonUtfallId, JOURNALPOST_ID)
+
+            repository.hentSisteJournalfoerte(UUID.randomUUID().toKotlinUuid(), melding.behandlingId) shouldBe null
+        }
+
+        test("hentSisteJournalfoerte returnerer det sist opprettede journalførte utfallet") {
+            val eldste = utfall
+            val nyesteJournalfoerte = utfall.copy(refusjonUtfallId = UUID.randomUUID().toKotlinUuid())
+            val nyesteUtenJournalpost = utfall.copy(refusjonUtfallId = UUID.randomUUID().toKotlinUuid())
+            listOf(eldste, nyesteJournalfoerte, nyesteUtenJournalpost).forEach {
+                repository.lagre(UUID.randomUUID().toKotlinUuid(), it)
+            }
+            repository.lagreJournalpostId(eldste.refusjonUtfallId, JOURNALPOST_ID)
+            repository.lagreJournalpostId(nyesteJournalfoerte.refusjonUtfallId, JOURNALPOST_ID)
+
+            repository.hentSisteJournalfoerte(melding.vedtaksperiodeId, melding.behandlingId) shouldBe nyesteJournalfoerte
+        }
     })

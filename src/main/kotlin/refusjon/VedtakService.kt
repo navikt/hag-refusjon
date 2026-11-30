@@ -44,6 +44,9 @@ class VedtakService(
         val refusjonUtfall =
             refusjonUtfallRepository.hent(melding.behandlingId)
                 ?: hentDataOgLagreRefusjonUtfall(melding)
+                // Når utfallet er likt forrige journalførte utfall for vedtaksperioden, så vi sender ikke ut et nytt dokument.
+                ?: return
+
         val refusjonUtfallId = refusjonUtfall.refusjonUtfallId
 
         if (!unleashFeatureToggles.skalJournalfoereOgDistribuereRefusjon(melding.organisasjonsnummer)) {
@@ -114,7 +117,7 @@ class VedtakService(
         )
     }
 
-    private suspend fun hentDataOgLagreRefusjonUtfall(melding: ArbeidstakerVedtakMelding): RefusjonUtfall {
+    private suspend fun hentDataOgLagreRefusjonUtfall(melding: ArbeidstakerVedtakMelding): RefusjonUtfall? {
         val inntektsmeldingIder = melding.hagInntektsmeldingReferanser()
         if (inntektsmeldingIder.size != 1) {
             sikkerLogger.info(
@@ -166,6 +169,11 @@ class VedtakService(
         val refusjonUtfall =
             melding.tilRefusjonUtfall(UUID.randomUUID().toKotlinUuid(), refusjonskrav, arbeidsgiverNavn, sykmeldtNavn, erRevurdering)
 
+        // Returnerer null hvis utfallet er likt det forrige journalførte utfallet for vedtaksperioden.
+        if (erLiktForrigeJournalfoerteUtfall(melding, refusjonUtfall)) {
+            return null
+        }
+
         try {
             val lagret = refusjonUtfallRepository.lagre(melding.behandlingId, refusjonUtfall)
             if (lagret) return refusjonUtfall
@@ -179,6 +187,36 @@ class VedtakService(
                 "Feil ved lagring av refusjonsutfall med behandlingId ${melding.behandlingId} og vedtaksperiodeId ${melding.vedtaksperiodeId}.",
                 e,
             )
+        }
+    }
+
+    private fun erLiktForrigeJournalfoerteUtfall(
+        melding: ArbeidstakerVedtakMelding,
+        refusjonUtfall: RefusjonUtfall,
+    ): Boolean {
+        val forrigeUtfall =
+            try {
+                refusjonUtfallRepository.hentSisteJournalfoerte(melding.vedtaksperiodeId, melding.behandlingId)
+            } catch (e: Exception) {
+                throw loggOgKast(
+                    "Feil ved oppslag av forrige journalførte refusjonsutfall for behandlingId ${melding.behandlingId} og vedtaksperiodeId ${melding.vedtaksperiodeId}.",
+                    e,
+                )
+            }
+
+        return if (forrigeUtfall != null && refusjonUtfall.erLiktUtfall(forrigeUtfall)) {
+            (
+                "Mottok vedtak med likt refusjonsutfall som forrige journalførte utfall " +
+                    "med refusjonsutfallId ${forrigeUtfall.refusjonUtfallId}. " +
+                    "Lagrer _ikke_ og sender _ikke_ refusjonsutfall " +
+                    "for behandlingId ${melding.behandlingId} og vedtaksperiodeId ${melding.vedtaksperiodeId}."
+            ).also {
+                logger.info(it)
+                sikkerLogger.info(it)
+            }
+            true
+        } else {
+            false
         }
     }
 

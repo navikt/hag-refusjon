@@ -1,7 +1,9 @@
 package no.nav.helsearbeidsgiver.refusjon
 
+import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
+import org.jetbrains.exposed.v1.core.isNotNull
 import org.jetbrains.exposed.v1.core.neq
 import org.jetbrains.exposed.v1.jdbc.Database
 import org.jetbrains.exposed.v1.jdbc.insertIgnore
@@ -40,6 +42,26 @@ open class RefusjonUtfallRepository(
                         (RefusjonUtfallEntitet.behandlingId neq behandlingId)
                 }.limit(1)
                 .any()
+        }
+
+    open fun hentSisteJournalfoerte(
+        vedtaksperiodeId: Uuid,
+        behandlingId: Uuid,
+    ): RefusjonUtfall? =
+        transaction(db) {
+            maxAttempts = 1
+            queryTimeout = 10
+
+            RefusjonUtfallEntitet
+                .selectAll()
+                .where {
+                    (RefusjonUtfallEntitet.vedtaksperiodeId eq vedtaksperiodeId) and
+                        (RefusjonUtfallEntitet.behandlingId neq behandlingId) and
+                        RefusjonUtfallEntitet.journalpostId.isNotNull()
+                }.orderBy(RefusjonUtfallEntitet.opprettet, SortOrder.DESC)
+                .limit(1)
+                .singleOrNull()
+                ?.get(RefusjonUtfallEntitet.utfall)
         }
 
     open fun lagre(
