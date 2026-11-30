@@ -208,7 +208,7 @@ class VedtakService(
             (
                 "Mottok vedtak med likt refusjonsutfall som forrige journalførte utfall " +
                     "med refusjonsutfallId ${forrigeUtfall.refusjonUtfallId}. " +
-                    "Lagrer og sender _ikke_ refusjonsutfall " +
+                    "Lagrer _ikke_ og sender _ikke_ refusjonsutfall " +
                     "for behandlingId ${melding.behandlingId} og vedtaksperiodeId ${melding.vedtaksperiodeId}."
             ).also {
                 logger.info(it)
