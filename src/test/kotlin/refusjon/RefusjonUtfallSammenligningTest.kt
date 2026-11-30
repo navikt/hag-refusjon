@@ -17,7 +17,6 @@ class RefusjonUtfallSammenligningTest :
             melding
                 .tilRefusjonUtfall(Uuid.random(), emptyList(), ARBEIDSGIVER_NAVN, SYKMELDT_NAVN, false)
                 .copy(
-                    inntektsmeldingIder = listOf(Uuid.random(), Uuid.random()),
                     refusjonskrav =
                         Refusjonskrav(
                             beloepPerMaaned = 30000.0,
@@ -29,8 +28,8 @@ class RefusjonUtfallSammenligningTest :
             utfall.erLiktUtfall(utfall.copy()) shouldBe true
         }
 
-        test("rekkefølgen på inntektsmeldingIder har ikke betydning") {
-            utfall.erLiktUtfall(utfall.copy(inntektsmeldingIder = utfall.inntektsmeldingIder.reversed())) shouldBe true
+        test("utfall er like når bare inntektsmeldingIder er endret") {
+            utfall.erLiktUtfall(utfall.copy(inntektsmeldingIder = listOf(Uuid.random()))) shouldBe true
         }
 
         test("felter som ikke inngår i sammenligningen har ikke betydning") {
@@ -54,7 +53,6 @@ class RefusjonUtfallSammenligningTest :
         listOf(
             "vedtaksperiodeId" to utfall.copy(vedtaksperiodeId = Uuid.random()),
             "sykmeldingId" to utfall.copy(sykmeldingId = Uuid.random()),
-            "inntektsmeldingIder" to utfall.copy(inntektsmeldingIder = utfall.inntektsmeldingIder + Uuid.random()),
             "fnr" to utfall.copy(fnr = generateSequence { Fnr.genererGyldig() }.first { it != utfall.fnr }),
             "orgnr" to utfall.copy(orgnr = generateSequence { Orgnr.genererGyldig() }.first { it != utfall.orgnr }),
             "fom" to utfall.copy(fom = utfall.fom.minusDays(1)),
