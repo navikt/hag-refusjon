@@ -10,8 +10,8 @@ spec:
   port: 8080
   leaderElection: true
   replicas:
-    max: 2
-    min: 2
+    max: 1
+    min: 1
   resources:
     requests:
       cpu: "50m"
