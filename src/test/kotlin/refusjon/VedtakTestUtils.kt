@@ -127,6 +127,15 @@ fun gyldigMelding(
     }
     """.trimIndent()
 
+// Gir et ulikt refusjonsutfall ved å redusere beløpet til arbeidsgiver for dager med utbetaling.
+fun ArbeidstakerVedtakMelding.medEndretUtbetaling(): ArbeidstakerVedtakMelding =
+    copy(
+        utbetalingsdager =
+            utbetalingsdager.map {
+                if (it.beloepTilArbeidsgiver > 0) it.copy(beloepTilArbeidsgiver = it.beloepTilArbeidsgiver - 1) else it
+            },
+    )
+
 fun utfallRepositoryMock(): RefusjonUtfallRepository {
     val lagret = mutableMapOf<Uuid, RefusjonUtfall>()
     val journalposter = mutableMapOf<Uuid, String>()
@@ -136,6 +145,14 @@ fun utfallRepositoryMock(): RefusjonUtfallRepository {
             lagret.any { (behandlingId, utfall) -> utfall.vedtaksperiodeId == firstArg<Uuid>() && behandlingId != secondArg<Uuid>() }
         }
         every { lagre(any(), any()) } answers { lagret.putIfAbsent(firstArg(), secondArg()) == null }
+        every { hentSisteJournalfoerte(any(), any()) } answers {
+            lagret.entries
+                .lastOrNull { (behandlingId, utfall) ->
+                    utfall.vedtaksperiodeId == firstArg<Uuid>() &&
+                        behandlingId != secondArg<Uuid>() &&
+                        journalposter.containsKey(utfall.refusjonUtfallId)
+                }?.value
+        }
         every { hentJournalpostId(any()) } answers { journalposter[firstArg()] }
         every { lagreJournalpostId(any(), any()) } answers {
             journalposter[firstArg()] = secondArg()
