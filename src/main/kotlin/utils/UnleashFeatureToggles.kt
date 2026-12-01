@@ -42,6 +42,6 @@ class UnleashFeatureToggles {
         unleashClient.isEnabled(
             "journalfoer-og-distribuer-refusjon",
             UnleashContext.builder().addProperty("orgnr", orgnr.verdi).build(),
-            false,
+            true,
         )
 }
