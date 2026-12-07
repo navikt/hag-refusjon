@@ -1,5 +1,6 @@
 package no.nav.helsearbeidsgiver.refusjon
 
+import no.nav.hag.utils.bakgrunnsjobb.exception.AvbrytJobbException
 import no.nav.helsearbeidsgiver.arkiv.ArkivService
 import no.nav.helsearbeidsgiver.bucket.BucketStorage
 import no.nav.helsearbeidsgiver.kafka.RefusjonProducer
@@ -131,12 +132,16 @@ class VedtakService(
         val arbeidsgiverNavn =
             try {
                 virksomhetsnavnKlient.hentVirksomhetsnavn(melding.organisasjonsnummer)
-                    ?: throw IllegalStateException("Fant ikke virksomhetsnavn.")
             } catch (e: Exception) {
-                throw loggOgKast(
-                    "Feil ved henting av virksomhetsnavn for refusjonsutfall med behandlingId ${melding.behandlingId} og vedtaksperiodeId ${melding.vedtaksperiodeId}.",
-                    e,
-                )
+                if (e is AvbrytJobbException) {
+                    // Logger ikke feil og kaster AvbrytJobbEx videre, så jobben avbrytes uten å prøves på nytt
+                    throw e
+                } else {
+                    throw loggOgKast(
+                        "Feil ved henting av virksomhetsnavn for refusjonsutfall med behandlingId ${melding.behandlingId} og vedtaksperiodeId ${melding.vedtaksperiodeId}.",
+                        e,
+                    )
+                }
             }
 
         val sykmeldtNavn =

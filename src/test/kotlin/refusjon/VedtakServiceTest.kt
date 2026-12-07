@@ -18,6 +18,7 @@ import io.mockk.mockk
 import io.mockk.spyk
 import io.mockk.unmockkAll
 import io.mockk.verify
+import no.nav.hag.utils.bakgrunnsjobb.exception.AvbrytJobbException
 import no.nav.helsearbeidsgiver.arkiv.ArkivService
 import no.nav.helsearbeidsgiver.bucket.FakeBucketStorage
 import no.nav.helsearbeidsgiver.kafka.RefusjonProducer
@@ -575,16 +576,16 @@ class VedtakServiceTest :
             mockProducer.history().shouldBeEmpty()
         }
 
-        test("feiler og gjør ingenting mer når virksomhetsnavn ikke finnes") {
+        test("avbryter jobben når virksomhet er slettet") {
             val bucketStorage = FakeBucketStorage()
             val mockProducer = mockProducer()
             mockPdfgen(HttpStatusCode.OK, pdfBytes)
 
-            shouldThrow<IllegalStateException> {
+            shouldThrow<AvbrytJobbException> {
                 vedtakService(
                     bucketStorage,
                     RefusjonProducer(mockProducer, TEST_TOPIC),
-                    virksomhetsnavnKlient = virksomhetsnavnKlientMock(navn = null),
+                    virksomhetsnavnKlient = virksomhetsnavnKlientSlettetOrgnrMock(),
                 ).behandle(melding)
             }
 

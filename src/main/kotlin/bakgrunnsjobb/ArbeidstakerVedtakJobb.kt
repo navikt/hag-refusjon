@@ -3,7 +3,7 @@ package no.nav.helsearbeidsgiver.bakgrunnsjobb
 import kotlinx.coroutines.runBlocking
 import no.nav.hag.utils.bakgrunnsjobb.Bakgrunnsjobb
 import no.nav.hag.utils.bakgrunnsjobb.BakgrunnsjobbProsesserer
-import no.nav.hag.utils.bakgrunnsjobb.UtsettJobbException
+import no.nav.hag.utils.bakgrunnsjobb.exception.UtsettJobbException
 import no.nav.helsearbeidsgiver.refusjon.ArbeidstakerVedtakMelding
 import no.nav.helsearbeidsgiver.refusjon.ArbeidstakerVedtakRepository
 import no.nav.helsearbeidsgiver.refusjon.ArbeidstakerVedtakStatus

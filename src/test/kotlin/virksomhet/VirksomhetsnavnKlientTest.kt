@@ -1,12 +1,15 @@
 package no.nav.helsearbeidsgiver.virksomhet
 
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
+import no.nav.hag.utils.bakgrunnsjobb.exception.AvbrytJobbException
 import no.nav.helsearbeidsgiver.brreg.BrregClient
+import no.nav.helsearbeidsgiver.brreg.OrgErSlettetException
 import no.nav.helsearbeidsgiver.utils.wrapper.Orgnr
 
 private const val VIRKSOMHETSNAVN = "Sprellende Sei Fiskeri AS"
@@ -18,21 +21,25 @@ class VirksomhetsnavnKlientTest :
             test("henter virksomhetsnavn for orgnr fra Brreg") {
                 val brregClient =
                     mockk<BrregClient> {
-                        coEvery { hentOrganisasjonNavn(setOf(ORGNR.verdi)) } returns mapOf(ORGNR to VIRKSOMHETSNAVN)
+                        coEvery { hentOrganisasjonNavnEllerKastExceptionHvisSlettet(ORGNR.verdi) } returns VIRKSOMHETSNAVN
                     }
 
                 BrregVirksomhetsnavnKlient(brregClient).hentVirksomhetsnavn(ORGNR) shouldBe VIRKSOMHETSNAVN
 
-                coVerify(exactly = 1) { brregClient.hentOrganisasjonNavn(setOf(ORGNR.verdi)) }
+                coVerify(exactly = 1) { brregClient.hentOrganisasjonNavnEllerKastExceptionHvisSlettet(ORGNR.verdi) }
             }
 
-            test("gir null når Brreg ikke har navn for orgnr") {
+            test("kaster AvbrytJobbException når BrregClienten kaster OrgErSlettetException") {
                 val brregClient =
                     mockk<BrregClient> {
-                        coEvery { hentOrganisasjonNavn(any()) } returns emptyMap()
+                        coEvery { hentOrganisasjonNavnEllerKastExceptionHvisSlettet(any()) } throws
+                            OrgErSlettetException(
+                                ORGNR.verdi,
+                            )
                     }
-
-                BrregVirksomhetsnavnKlient(brregClient).hentVirksomhetsnavn(ORGNR).shouldBeNull()
+                shouldThrow<AvbrytJobbException> {
+                    BrregVirksomhetsnavnKlient(brregClient).hentVirksomhetsnavn(ORGNR)
+                }
             }
         }
 
@@ -49,7 +56,7 @@ class VirksomhetsnavnKlientTest :
             test("gir fallback-navn når opprinnelig klient ikke har treff") {
                 val opprinneligKlient =
                     mockk<VirksomhetsnavnKlient> {
-                        coEvery { hentVirksomhetsnavn(ORGNR) } returns null
+                        coEvery { hentVirksomhetsnavn(ORGNR) } throws AvbrytJobbException("Virksomheten er slettet")
                     }
 
                 VirksomhetsnavnKlientMedFallback(opprinneligKlient).hentVirksomhetsnavn(ORGNR) shouldBe
