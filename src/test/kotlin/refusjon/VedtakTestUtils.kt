@@ -15,8 +15,8 @@ import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkObject
-import no.nav.hag.utils.bakgrunnsjobb.exception.AvbrytJobbException
 import no.nav.helsearbeidsgiver.arkiv.ArkivService
+import no.nav.helsearbeidsgiver.brreg.OrgErSlettetException
 import no.nav.helsearbeidsgiver.person.PdlService
 import no.nav.helsearbeidsgiver.utils.PdfgenHttpClient
 import no.nav.helsearbeidsgiver.utils.UnleashFeatureToggles
@@ -39,7 +39,7 @@ fun virksomhetsnavnKlientMock(navn: String = ARBEIDSGIVER_NAVN): Virksomhetsnavn
 
 fun virksomhetsnavnKlientSlettetOrgnrMock(): VirksomhetsnavnKlient =
     mockk {
-        coEvery { hentVirksomhetsnavn(ORGNR) } throws AvbrytJobbException("Virksomhet ${ORGNR.verdi} er slettet")
+        coEvery { hentVirksomhetsnavn(ORGNR) } throws OrgErSlettetException("Virksomhet ${ORGNR.verdi} er slettet")
     }
 
 fun pdlServiceMock(navn: String? = SYKMELDT_NAVN): PdlService =

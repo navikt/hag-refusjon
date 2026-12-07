@@ -2,6 +2,7 @@ package no.nav.helsearbeidsgiver.refusjon
 
 import no.nav.hag.utils.bakgrunnsjobb.exception.AvbrytJobbException
 import no.nav.helsearbeidsgiver.arkiv.ArkivService
+import no.nav.helsearbeidsgiver.brreg.OrgErSlettetException
 import no.nav.helsearbeidsgiver.bucket.BucketStorage
 import no.nav.helsearbeidsgiver.kafka.RefusjonProducer
 import no.nav.helsearbeidsgiver.person.PdlService
@@ -133,9 +134,9 @@ class VedtakService(
             try {
                 virksomhetsnavnKlient.hentVirksomhetsnavn(melding.organisasjonsnummer)
             } catch (e: Exception) {
-                if (e is AvbrytJobbException) {
+                if (e is OrgErSlettetException) {
                     // Logger ikke feil og kaster AvbrytJobbEx videre, så jobben avbrytes uten å prøves på nytt
-                    throw e
+                    throw AvbrytJobbException("${melding.organisasjonsnummer} er slettet")
                 } else {
                     throw loggOgKast(
                         "Feil ved henting av virksomhetsnavn for refusjonsutfall med behandlingId ${melding.behandlingId} og vedtaksperiodeId ${melding.vedtaksperiodeId}.",
