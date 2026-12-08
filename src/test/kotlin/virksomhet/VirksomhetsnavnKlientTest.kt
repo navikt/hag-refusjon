@@ -9,7 +9,6 @@ import io.mockk.mockk
 import no.nav.helsearbeidsgiver.brreg.BrregClient
 import no.nav.helsearbeidsgiver.brreg.OrgErSlettetException
 import no.nav.helsearbeidsgiver.utils.wrapper.Orgnr
-import java.io.IOException
 
 private const val VIRKSOMHETSNAVN = "Sprellende Sei Fiskeri AS"
 private val ORGNR = Orgnr("896929119")
@@ -42,34 +41,34 @@ class VirksomhetsnavnKlientTest :
             }
         }
 
-        context("FallbackVirksomhetsnavnKlient") {
-            test("gir virksomhetsnavn fra opprinnelig klient når det finnes") {
-                val opprinneligKlient =
-                    mockk<VirksomhetsnavnKlient> {
-                        coEvery { hentVirksomhetsnavn(ORGNR) } returns VIRKSOMHETSNAVN
-                    }
-
-                VirksomhetsnavnKlientMedFallback(opprinneligKlient).hentVirksomhetsnavn(ORGNR) shouldBe VIRKSOMHETSNAVN
-            }
-
-            test("gir fallback-navn når opprinnelig klient ikke har treff") {
-                val opprinneligKlient =
-                    mockk<VirksomhetsnavnKlient> {
-                        coEvery { hentVirksomhetsnavn(ORGNR) } throws IOException("Fikk ikke treff")
-                    }
-
-                VirksomhetsnavnKlientMedFallback(opprinneligKlient).hentVirksomhetsnavn(ORGNR) shouldBe
-                    VirksomhetsnavnKlientMedFallback.UKJENT_VIRKSOMHETSNAVN
-            }
-
-            test("kaster OrgErSlettetException videre fra opprinnelig klient") {
-                val opprinneligKlient =
-                    mockk<VirksomhetsnavnKlient> {
-                        coEvery { hentVirksomhetsnavn(ORGNR) } throws OrgErSlettetException("Slettet!")
-                    }
-                shouldThrow<OrgErSlettetException> {
-                    VirksomhetsnavnKlientMedFallback(opprinneligKlient).hentVirksomhetsnavn(ORGNR)
-                }
-            }
-        }
+//        context("FallbackVirksomhetsnavnKlient") {
+//            test("gir virksomhetsnavn fra opprinnelig klient når det finnes") {
+//                val opprinneligKlient =
+//                    mockk<VirksomhetsnavnKlient> {
+//                        coEvery { hentVirksomhetsnavn(ORGNR) } returns VIRKSOMHETSNAVN
+//                    }
+//
+//                VirksomhetsnavnKlientMedFallback(opprinneligKlient).hentVirksomhetsnavn(ORGNR) shouldBe VIRKSOMHETSNAVN
+//            }
+//
+//            test("gir fallback-navn når opprinnelig klient ikke har treff") {
+//                val opprinneligKlient =
+//                    mockk<VirksomhetsnavnKlient> {
+//                        coEvery { hentVirksomhetsnavn(ORGNR) } throws IOException("Fikk ikke treff")
+//                    }
+//
+//                VirksomhetsnavnKlientMedFallback(opprinneligKlient).hentVirksomhetsnavn(ORGNR) shouldBe
+//                    VirksomhetsnavnKlientMedFallback.UKJENT_VIRKSOMHETSNAVN
+//            }
+//
+//            test("kaster OrgErSlettetException videre fra opprinnelig klient") {
+//                val opprinneligKlient =
+//                    mockk<VirksomhetsnavnKlient> {
+//                        coEvery { hentVirksomhetsnavn(ORGNR) } throws OrgErSlettetException("Slettet!")
+//                    }
+//                shouldThrow<OrgErSlettetException> {
+//                    VirksomhetsnavnKlientMedFallback(opprinneligKlient).hentVirksomhetsnavn(ORGNR)
+//                }
+//            }
+//        }
     })

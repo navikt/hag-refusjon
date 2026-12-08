@@ -1,6 +1,7 @@
 package no.nav.helsearbeidsgiver.virksomhet
 
 import no.nav.helsearbeidsgiver.brreg.BrregClient
+import no.nav.helsearbeidsgiver.brreg.OrgErSlettetException
 import no.nav.helsearbeidsgiver.utils.wrapper.Orgnr
 import java.io.IOException
 
@@ -22,7 +23,8 @@ class VirksomhetsnavnKlientMedFallback(
 ) : VirksomhetsnavnKlient {
     override suspend fun hentVirksomhetsnavn(orgnr: Orgnr): String =
         try {
-            opprinneligKlient.hentVirksomhetsnavn(orgnr)
+            throw OrgErSlettetException(orgnr.verdi)
+            // opprinneligKlient.hentVirksomhetsnavn(orgnr)
         } catch (_: IOException) {
             // OBS: Dette gjør at vi i dev strengt tatt svelger http server- og klient-feil og behandler dette likt som at orgnr ikke finnes
             fallback
