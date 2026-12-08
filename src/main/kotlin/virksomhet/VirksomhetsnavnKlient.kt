@@ -23,6 +23,7 @@ class BrregVirksomhetsnavnKlient(
 }
 
 // Ikke alle testorganisasjoner finnes i Brreg sitt testmiljø, så i dev brukes et fallback-navn når Brreg ikke har treff.
+// Fallback serveres tilbake også når kallet mot brreg feiler, så IKKE bruk denne implementasjonen i produksjon
 class VirksomhetsnavnKlientMedFallback(
     private val opprinneligKlient: VirksomhetsnavnKlient,
     private val fallback: String = UKJENT_VIRKSOMHETSNAVN,
