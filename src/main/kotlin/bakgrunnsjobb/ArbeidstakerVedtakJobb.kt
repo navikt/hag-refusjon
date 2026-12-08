@@ -3,6 +3,7 @@ package no.nav.helsearbeidsgiver.bakgrunnsjobb
 import kotlinx.coroutines.runBlocking
 import no.nav.hag.utils.bakgrunnsjobb.Bakgrunnsjobb
 import no.nav.hag.utils.bakgrunnsjobb.BakgrunnsjobbProsesserer
+import no.nav.hag.utils.bakgrunnsjobb.exception.AvbrytJobbException
 import no.nav.hag.utils.bakgrunnsjobb.exception.UtsettJobbException
 import no.nav.helsearbeidsgiver.refusjon.ArbeidstakerVedtakMelding
 import no.nav.helsearbeidsgiver.refusjon.ArbeidstakerVedtakRepository
@@ -37,7 +38,13 @@ class ArbeidstakerVedtakJobb(
             )
         }
 
-        runBlocking { vedtakService.behandle(melding) }
+        try {
+            runBlocking { vedtakService.behandle(melding) }
+        } catch (e: AvbrytJobbException) {
+            // Biblioteket kaller ikke stoppet() ved avbrudd, så vedtaket må markeres som ferdig her for ikke å blokkere nyere vedtak.
+            arbeidstakerVedtakRepository.oppdaterStatus(melding.behandlingId, ArbeidstakerVedtakStatus.AVBRUTT)
+            throw e
+        }
         arbeidstakerVedtakRepository.oppdaterStatus(melding.behandlingId, ArbeidstakerVedtakStatus.BEHANDLET)
     }
 

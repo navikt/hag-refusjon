@@ -5,10 +5,17 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
+import io.mockk.coEvery
+import io.mockk.coVerify
+import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import no.nav.hag.utils.bakgrunnsjobb.Bakgrunnsjobb
+import no.nav.hag.utils.bakgrunnsjobb.exception.AvbrytJobbException
+import no.nav.helsearbeidsgiver.bakgrunnsjobb.ArbeidstakerVedtakJobb
+import no.nav.helsearbeidsgiver.bakgrunnsjobb.JOB_TYPE
 import no.nav.helsearbeidsgiver.db.DatabaseConfig
 import no.nav.helsearbeidsgiver.kafka.SisTolker
 import no.nav.helsearbeidsgiver.utils.json.toJson
@@ -38,6 +45,9 @@ class ArbeidstakerVedtakRepositoryTest :
             }
 
         fun nyBehandling() = vedtak.copy(behandlingId = UUID.randomUUID().toKotlinUuid())
+
+        fun ArbeidstakerVedtakMelding.tilBakgrunnsjobb() =
+            Bakgrunnsjobb(type = JOB_TYPE, dataJson = toJson(ArbeidstakerVedtakMelding.serializer()))
 
         beforeSpec {
             postgres.start()
@@ -149,19 +159,46 @@ class ArbeidstakerVedtakRepositoryTest :
         test("hentStatusForEldreUbehandlede returnerer bare eldre, ubehandlede vedtak på samme vedtaksperiode") {
             val eldsteBehandlet = nyBehandling()
             val eldreStoppet = nyBehandling()
+            val eldreAvbrutt = nyBehandling()
             val eldreMottatt = nyBehandling()
             val annenVedtaksperiode = nyBehandling().copy(vedtaksperiodeId = UUID.randomUUID().toKotlinUuid())
             val gjeldende = nyBehandling()
             val nyere = nyBehandling()
 
-            listOf(eldsteBehandlet, eldreStoppet, eldreMottatt, annenVedtaksperiode, gjeldende, nyere).forEach { repository.lagre(it) }
+            listOf(eldsteBehandlet, eldreStoppet, eldreAvbrutt, eldreMottatt, annenVedtaksperiode, gjeldende, nyere).forEach {
+                repository.lagre(it)
+            }
             repository.oppdaterStatus(eldsteBehandlet.behandlingId, ArbeidstakerVedtakStatus.BEHANDLET)
             repository.oppdaterStatus(eldreStoppet.behandlingId, ArbeidstakerVedtakStatus.STOPPET)
+            repository.oppdaterStatus(eldreAvbrutt.behandlingId, ArbeidstakerVedtakStatus.AVBRUTT)
 
             repository.hentStatusForEldreUbehandlede(gjeldende.behandlingId) shouldBe
                 listOf(ArbeidstakerVedtakStatus.STOPPET, ArbeidstakerVedtakStatus.MOTTATT)
             repository.hentStatusForEldreUbehandlede(eldsteBehandlet.behandlingId) shouldBe emptyList()
             repository.hentStatusForEldreUbehandlede(annenVedtaksperiode.behandlingId) shouldBe emptyList()
+        }
+
+        test("avbrutt vedtak blokkerer ikke neste vedtak på samme vedtaksperiode") {
+            val vedtakService = mockk<VedtakService>()
+            val jobb = ArbeidstakerVedtakJobb(vedtakService, repository)
+            val foersteVedtak = nyBehandling()
+            val andreVedtak = nyBehandling()
+            repository.lagre(foersteVedtak)
+            repository.lagre(andreVedtak)
+
+            coEvery { vedtakService.behandle(match { it.behandlingId == foersteVedtak.behandlingId }) } throws
+                AvbrytJobbException("avbrutt")
+            coEvery { vedtakService.behandle(match { it.behandlingId == andreVedtak.behandlingId }) } returns Unit
+
+            shouldThrow<AvbrytJobbException> { jobb.prosesser(foersteVedtak.tilBakgrunnsjobb()) }
+            jobb.prosesser(andreVedtak.tilBakgrunnsjobb())
+
+            coVerify(exactly = 1) { vedtakService.behandle(match { it.behandlingId == andreVedtak.behandlingId }) }
+            rader().associate { it[ArbeidstakerVedtakEntitet.behandlingId] to it[ArbeidstakerVedtakEntitet.status] } shouldBe
+                mapOf(
+                    foersteVedtak.behandlingId to ArbeidstakerVedtakStatus.AVBRUTT,
+                    andreVedtak.behandlingId to ArbeidstakerVedtakStatus.BEHANDLET,
+                )
         }
 
         test("hentStatusForEldreUbehandlede feiler når vedtaket ikke finnes") {
