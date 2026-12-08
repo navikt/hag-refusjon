@@ -133,16 +133,19 @@ class VedtakService(
         val arbeidsgiverNavn =
             try {
                 virksomhetsnavnKlient.hentVirksomhetsnavn(melding.organisasjonsnummer)
+            } catch (_: OrgErSlettetException) {
+                // Logger ikke som feil, og kaster AvbrytJobbException slik at jobben avbrytes uten å prøves på nytt
+                sikkerLogger.info(
+                    "Virksomhet ${melding.organisasjonsnummer} er slettet i Brreg. Avbryter behandling av vedtak med " +
+                        "behandlingId ${melding.behandlingId} og vedtaksperiodeId ${melding.vedtaksperiodeId} " +
+                        "uten å lage refusjonsutfall.",
+                )
+                throw AvbrytJobbException("${melding.organisasjonsnummer} er slettet")
             } catch (e: Exception) {
-                if (e is OrgErSlettetException) {
-                    // Logger ikke feil og kaster AvbrytJobbEx videre, så jobben avbrytes uten å prøves på nytt
-                    throw AvbrytJobbException("${melding.organisasjonsnummer} er slettet")
-                } else {
-                    throw loggOgKast(
-                        "Feil ved henting av virksomhetsnavn for refusjonsutfall med behandlingId ${melding.behandlingId} og vedtaksperiodeId ${melding.vedtaksperiodeId}.",
-                        e,
-                    )
-                }
+                throw loggOgKast(
+                    "Feil ved henting av virksomhetsnavn for refusjonsutfall med behandlingId ${melding.behandlingId} og vedtaksperiodeId ${melding.vedtaksperiodeId}.",
+                    e,
+                )
             }
 
         val sykmeldtNavn =

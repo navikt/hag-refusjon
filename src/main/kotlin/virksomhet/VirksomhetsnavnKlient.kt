@@ -8,6 +8,13 @@ interface VirksomhetsnavnKlient {
     suspend fun hentVirksomhetsnavn(orgnr: Orgnr): String
 }
 
+/**
+ * Slettede underenheter returneres av Brreg med `200` og `slettedato`, og gir [no.nav.helsearbeidsgiver.brreg.OrgErSlettetException].
+ *
+ * Særtilfelle: Underenheter som er fjernet fra Brregs avgivelse (for eksempel av juridiske årsaker) gir `410 Gone`.
+ * Det behandles foreløpig som en vanlig feil ([IOException]), så jobben prøves på nytt til den stoppes, og blokkerer da
+ * nyere vedtak på samme vedtaksperiode til den er håndtert manuelt.
+ */
 class BrregVirksomhetsnavnKlient(
     private val brregClient: BrregClient,
 ) : VirksomhetsnavnKlient {

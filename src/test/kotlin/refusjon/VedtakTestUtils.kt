@@ -39,7 +39,7 @@ fun virksomhetsnavnKlientMock(navn: String = ARBEIDSGIVER_NAVN): Virksomhetsnavn
 
 fun virksomhetsnavnKlientSlettetOrgnrMock(): VirksomhetsnavnKlient =
     mockk {
-        coEvery { hentVirksomhetsnavn(ORGNR) } throws OrgErSlettetException("Virksomhet ${ORGNR.verdi} er slettet")
+        coEvery { hentVirksomhetsnavn(ORGNR) } throws OrgErSlettetException(ORGNR.verdi)
     }
 
 fun pdlServiceMock(navn: String? = SYKMELDT_NAVN): PdlService =

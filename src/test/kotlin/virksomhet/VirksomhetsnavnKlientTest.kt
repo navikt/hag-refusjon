@@ -31,10 +31,7 @@ class VirksomhetsnavnKlientTest :
             test("kaster Exception videre når BrregClienten kaster OrgErSlettetException") {
                 val brregClient =
                     mockk<BrregClient> {
-                        coEvery { hentOrganisasjonNavnEllerKastExceptionHvisSlettet(any()) } throws
-                            OrgErSlettetException(
-                                ORGNR.verdi,
-                            )
+                        coEvery { hentOrganisasjonNavnEllerKastExceptionHvisSlettet(any()) } throws OrgErSlettetException(ORGNR.verdi)
                     }
                 shouldThrow<OrgErSlettetException> {
                     BrregVirksomhetsnavnKlient(brregClient).hentVirksomhetsnavn(ORGNR)
@@ -65,7 +62,7 @@ class VirksomhetsnavnKlientTest :
             test("kaster OrgErSlettetException videre fra opprinnelig klient") {
                 val opprinneligKlient =
                     mockk<VirksomhetsnavnKlient> {
-                        coEvery { hentVirksomhetsnavn(ORGNR) } throws OrgErSlettetException("Slettet!")
+                        coEvery { hentVirksomhetsnavn(ORGNR) } throws OrgErSlettetException(ORGNR.verdi)
                     }
                 shouldThrow<OrgErSlettetException> {
                     VirksomhetsnavnKlientMedFallback(opprinneligKlient).hentVirksomhetsnavn(ORGNR)
