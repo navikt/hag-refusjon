@@ -1,6 +1,8 @@
 package no.nav.helsearbeidsgiver.refusjon
 
+import no.nav.hag.utils.bakgrunnsjobb.exception.AvbrytJobbException
 import no.nav.helsearbeidsgiver.arkiv.ArkivService
+import no.nav.helsearbeidsgiver.brreg.OrgErSlettetException
 import no.nav.helsearbeidsgiver.bucket.BucketStorage
 import no.nav.helsearbeidsgiver.kafka.RefusjonProducer
 import no.nav.helsearbeidsgiver.person.PdlService
@@ -131,7 +133,14 @@ class VedtakService(
         val arbeidsgiverNavn =
             try {
                 virksomhetsnavnKlient.hentVirksomhetsnavn(melding.organisasjonsnummer)
-                    ?: throw IllegalStateException("Fant ikke virksomhetsnavn.")
+            } catch (_: OrgErSlettetException) {
+                // Logger ikke som feil, og kaster AvbrytJobbException slik at jobben avbrytes uten å prøves på nytt
+                sikkerLogger.info(
+                    "Virksomhet ${melding.organisasjonsnummer} er slettet i Brreg. Avbryter behandling av vedtak med " +
+                        "behandlingId ${melding.behandlingId} og vedtaksperiodeId ${melding.vedtaksperiodeId} " +
+                        "uten å lage refusjonsutfall.",
+                )
+                throw AvbrytJobbException("${melding.organisasjonsnummer} er slettet")
             } catch (e: Exception) {
                 throw loggOgKast(
                     "Feil ved henting av virksomhetsnavn for refusjonsutfall med behandlingId ${melding.behandlingId} og vedtaksperiodeId ${melding.vedtaksperiodeId}.",

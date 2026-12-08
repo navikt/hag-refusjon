@@ -22,4 +22,5 @@ enum class ArbeidstakerVedtakStatus {
     MOTTATT,
     BEHANDLET,
     STOPPET,
+    AVBRUTT,
 }

@@ -10,7 +10,8 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import no.nav.hag.utils.bakgrunnsjobb.Bakgrunnsjobb
-import no.nav.hag.utils.bakgrunnsjobb.UtsettJobbException
+import no.nav.hag.utils.bakgrunnsjobb.exception.AvbrytJobbException
+import no.nav.hag.utils.bakgrunnsjobb.exception.UtsettJobbException
 import no.nav.helsearbeidsgiver.refusjon.ArbeidstakerVedtakMelding
 import no.nav.helsearbeidsgiver.refusjon.ArbeidstakerVedtakRepository
 import no.nav.helsearbeidsgiver.refusjon.ArbeidstakerVedtakStatus
@@ -80,6 +81,15 @@ class ArbeidstakerVedtakJobbTest :
             }
 
             coVerify(exactly = 0) { vedtakService.behandle(any()) }
+        }
+
+        test("markerer vedtaket som avbrutt og avbryter jobben når VedtakService avbryter") {
+            coEvery { vedtakService.behandle(any()) } throws AvbrytJobbException("avbrutt")
+
+            shouldThrow<AvbrytJobbException> { arbeidstakerVedtakJobb().prosesser(jobb) }
+
+            verify(exactly = 1) { repository.oppdaterStatus(behandlingId, ArbeidstakerVedtakStatus.AVBRUTT) }
+            verify(exactly = 0) { repository.oppdaterStatus(behandlingId, ArbeidstakerVedtakStatus.BEHANDLET) }
         }
 
         test("markerer vedtaket som stoppet") {
