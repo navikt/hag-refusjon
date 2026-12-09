@@ -1,5 +1,5 @@
 # hag-refusjon
-Appen skal tilgjengeligjøre informasjon til arbeidsgivere for refusjonskrav for sykepenger
+Appen tilgjengeligjør informasjon til arbeidsgivere for refusjonskrav for sykepenger
 
 ## Slik fungerer appen
 
